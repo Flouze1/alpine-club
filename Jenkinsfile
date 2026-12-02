@@ -39,7 +39,13 @@ pipeline {
             steps {
                 sshagent(['deploy-credentials']) {
                     sh '''
-                        rsync -avz --delete -e 'ssh -o StrictHostKeyChecking=no' \
+                        rsync -avz --delete \
+                            --exclude 'venv' \
+                            --exclude '.cache' \
+                            --exclude 'reports' \
+                            --exclude '__pycache__' \
+                            --exclude 'staticfiles' \
+                            -e 'ssh -o StrictHostKeyChecking=no' \
                             ./ ${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PROJECT_DIR}/
                     '''
                 }
