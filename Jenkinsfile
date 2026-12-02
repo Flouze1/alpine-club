@@ -44,6 +44,14 @@ pipeline {
             }
         }
 
+        stage('Test SSH to new host') {
+            steps {
+                sshagent(['deploy-credentials']) {
+                    sh 'ssh -o StrictHostKeyChecking=no deploy@31.169.127.222 "whoami && docker ps"'
+                }
+            }
+        }
+
         stage('Setup & Cache Dependencies') {
             when {
                 expression { !params.DEPLOY_TAG?.trim() }
