@@ -20,10 +20,14 @@ pipeline {
         MYSQL_ROOT_PASSWORD = credentials('test-db-root-password')
         DB_HOST             = '127.0.0.1'
         DB_PORT             = '3306'
-        
-        IMAGE_NAME          = 'localhost:5000/alpine-club'
+
+        IMAGE_NAME          = '192.145.28.41:5000/alpine-club'
         IMAGE_TAG           = "${env.GIT_COMMIT?.take(7) ?: 'latest'}"
-        PIP_CACHE_DIR       = "${WORKSPACE}/.cache/pip"
+        PIP_CACHE_DIR       = "/opt/alpine-club/.cache/pip"
+        REMOTE_HOST         = '31.169.127.222'
+        REMOTE_USER         = 'deploy'
+        REMOTE_PROJECT_DIR  = '/opt/alpine-club'
+        REMOTE_STAGING_DIR  = '/opt/staging'
     }
 
     stages {
@@ -31,139 +35,160 @@ pipeline {
             steps { checkout scm }
         }
 
-        stage('Secret Scan (Gitleaks)') {
-            when {
-                expression { !params.DEPLOY_TAG?.trim() }
-            }
+        stage('Sync Code') {
             steps {
-                sh '''
-                    mkdir -p reports
-                    docker run --rm -v $(pwd):/repo zricethezav/gitleaks:latest detect \
-                        --source=/repo --report-format=json --report-path=/repo/reports/gitleaks.json || true
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        rsync -avz --delete -e 'ssh -o StrictHostKeyChecking=no' \
+                            ./ ${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PROJECT_DIR}/
+                    '''
+                }
             }
         }
 
-        stage('Test SSH to new host') {
+        stage('Secret Scan (Gitleaks)') {
+            when { expression { !params.DEPLOY_TAG?.trim() } }
             steps {
                 sshagent(['deploy-credentials']) {
-                    sh 'ssh -o StrictHostKeyChecking=no deploy@31.169.127.222 "whoami && docker ps"'
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            cd ${REMOTE_PROJECT_DIR} && \
+                            mkdir -p reports && \
+                            docker run --rm -v \$(pwd):/repo zricethezav/gitleaks:latest detect \
+                                --source=/repo --report-format=json --report-path=/repo/reports/gitleaks.json || true
+                        "
+                    '''
                 }
             }
         }
 
         stage('Setup & Cache Dependencies') {
-            when {
-                expression { !params.DEPLOY_TAG?.trim() }
-            }
+            when { expression { !params.DEPLOY_TAG?.trim() } }
             steps {
-                sh '''
-                    mkdir -p .cache/pip
-                    python3 -m venv venv
-                    . venv/bin/activate
-                    pip install --upgrade pip
-                    pip install -r requirements.txt
-                    pip install ruff bandit coverage pip-audit
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            cd ${REMOTE_PROJECT_DIR} && \
+                            mkdir -p .cache/pip && \
+                            python3 -m venv venv && \
+                            . venv/bin/activate && \
+                            pip install --upgrade pip && \
+                            pip install -r requirements.txt && \
+                            pip install ruff bandit coverage pip-audit
+                        "
+                    '''
+                }
             }
         }
 
         stage('Dependency Check') {
-            when {
-                expression { !params.DEPLOY_TAG?.trim() }
-            }
+            when { expression { !params.DEPLOY_TAG?.trim() } }
             steps {
-                sh '''
-                    . venv/bin/activate
-                    mkdir -p reports
-                    # Генерируем JSON-отчет для Jenkins (Пункт 7 и 12)
-                    pip-audit -r requirements.txt -f json -o reports/pip-audit.json || true
-                    # Просто выводим предупреждение в консоль, но НЕ ломаем сборку
-                    pip-audit -r requirements.txt || true
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            cd ${REMOTE_PROJECT_DIR} && \
+                            . venv/bin/activate && \
+                            mkdir -p reports && \
+                            pip-audit -r requirements.txt -f json -o reports/pip-audit.json || true && \
+                            pip-audit -r requirements.txt || true
+                        "
+                    '''
+                }
             }
         }
 
         stage('Start Test DB') {
-            when {
-                expression { !params.DEPLOY_TAG?.trim() }
-            }
+            when { expression { !params.DEPLOY_TAG?.trim() } }
             steps {
-                sh '''
-                    docker rm -f alpine-test-db || true
-                    docker run -d --name alpine-test-db \
-                        -e MYSQL_DATABASE=${DB_NAME} \
-                        -e MYSQL_USER=${DB_USER} \
-                        -e MYSQL_PASSWORD=${DB_PASSWORD} \
-                        -e MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD} \
-                        -p 3306:3306 mysql:8.0 --default-authentication-plugin=mysql_native_password
-                    
-                    echo "Waiting for MySQL to start..."
-                    for i in {1..30}; do
-                        if docker exec alpine-test-db mysqladmin ping -h127.0.0.1 -uroot -p${MYSQL_ROOT_PASSWORD} --silent; then 
-                            echo "MySQL is ready!"
-                            break
-                        fi
-                        sleep 2
-                    done
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            docker rm -f alpine-test-db || true && \
+                            docker run -d --name alpine-test-db \
+                                -e MYSQL_DATABASE=${DB_NAME} \
+                                -e MYSQL_USER=${DB_USER} \
+                                -e MYSQL_PASSWORD=${DB_PASSWORD} \
+                                -e MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD} \
+                                -p 3306:3306 mysql:8.0 --default-authentication-plugin=mysql_native_password && \
+                            echo 'Waiting for MySQL to start...' && \
+                            for i in \$(seq 1 30); do \
+                                if docker exec alpine-test-db mysqladmin ping -h127.0.0.1 -uroot -p${MYSQL_ROOT_PASSWORD} --silent; then \
+                                    echo 'MySQL is ready!'; break; \
+                                fi; \
+                                sleep 2; \
+                            done
+                        "
+                    '''
+                }
             }
         }
 
         stage('Quality & Tests') {
-            when {
-                expression { !params.DEPLOY_TAG?.trim() }
-            }
+            when { expression { !params.DEPLOY_TAG?.trim() } }
             steps {
-                sh '''
-                    . venv/bin/activate
-                    mkdir -p reports
-                    make test
-                    ruff check . > reports/ruff.txt || true
-                    bandit -r . -f json -o reports/bandit.json || true
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            cd ${REMOTE_PROJECT_DIR} && \
+                            . venv/bin/activate && \
+                            mkdir -p reports && \
+                            make test && \
+                            ruff check . > reports/ruff.txt || true && \
+                            bandit -r . -f json -o reports/bandit.json || true
+                        "
+                    '''
+                }
             }
         }
 
         stage('Migrations Check') {
-            when {
-                expression { !params.DEPLOY_TAG?.trim() }
-            }
+            when { expression { !params.DEPLOY_TAG?.trim() } }
             steps {
-                sh '''
-                    . venv/bin/activate
-                    python manage.py makemigrations --check --dry-run --settings=alpine_club.test_settings || true
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            cd ${REMOTE_PROJECT_DIR} && \
+                            . venv/bin/activate && \
+                            python manage.py makemigrations --check --dry-run --settings=alpine_club.test_settings || true
+                        "
+                    '''
+                }
             }
         }
 
         stage('Backup Test DB') {
-            when {
-                expression { !params.DEPLOY_TAG?.trim() }
-            }
+            when { expression { !params.DEPLOY_TAG?.trim() } }
             steps {
-                sh '''
-                    mkdir -p reports
-                    docker exec alpine-test-db mysqldump --no-tablespaces -u${DB_USER} -p${DB_PASSWORD} ${DB_NAME} > reports/backup.sql
-                    gzip -f reports/backup.sql
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            cd ${REMOTE_PROJECT_DIR} && \
+                            mkdir -p reports && \
+                            docker exec alpine-test-db mysqldump --no-tablespaces -u${DB_USER} -p${DB_PASSWORD} ${DB_NAME} > reports/backup.sql && \
+                            gzip -f reports/backup.sql
+                        "
+                    '''
+                }
             }
         }
 
         stage('Container Build & Scan') {
-            when {
-                expression { !params.DEPLOY_TAG?.trim() }
-            }
+            when { expression { !params.DEPLOY_TAG?.trim() } }
             steps {
-                sh '''
-                    docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .
-                    
-                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \\
-                        aquasec/trivy image --exit-code 1 --severity HIGH,CRITICAL \\
-                        --format json --output reports/trivy.json ${IMAGE_NAME}:${IMAGE_TAG} || true
-                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \\
-                        aquasec/trivy image --exit-code 1 --severity HIGH,CRITICAL ${IMAGE_NAME}:${IMAGE_TAG} || true
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            cd ${REMOTE_PROJECT_DIR} && \
+                            docker build -t ${IMAGE_NAME}:${IMAGE_TAG} . && \
+                            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+                                aquasec/trivy image --exit-code 1 --severity HIGH,CRITICAL \
+                                --format json --output reports/trivy.json ${IMAGE_NAME}:${IMAGE_TAG} || true && \
+                            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+                                aquasec/trivy image --exit-code 1 --severity HIGH,CRITICAL ${IMAGE_NAME}:${IMAGE_TAG} || true
+                        "
+                    '''
+                }
             }
         }
 
@@ -178,9 +203,13 @@ pipeline {
                 }
             }
             steps {
-                sh '''
-                    docker push ${IMAGE_NAME}:${IMAGE_TAG}
-                '''
+                sshagent(['deploy-credentials']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            docker push ${IMAGE_NAME}:${IMAGE_TAG}
+                        "
+                    '''
+                }
                 script {
                     env.PUBLISHED_TAG = env.IMAGE_TAG
                     echo "Все проверки пройдены. Публикация образа: ${IMAGE_NAME}:${PUBLISHED_TAG}"
@@ -207,22 +236,36 @@ pipeline {
                     env.TARGET_TAG = params.DEPLOY_TAG?.trim() ? params.DEPLOY_TAG.trim() : env.PUBLISHED_TAG
                 }
                 sshagent(['deploy-credentials']) {
-                    sh """
-                        ssh deploy@hiplet-136600 "cd /opt/staging && APP_VERSION=${TARGET_TAG} docker compose --env-file /opt/staging/.env.staging -f /opt/staging/docker-compose.staging.yml pull && APP_VERSION=${TARGET_TAG} docker compose --env-file /opt/staging/.env.staging -f /opt/staging/docker-compose.staging.yml up -d"
-                    """
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            cd ${REMOTE_STAGING_DIR} && \
+                            APP_VERSION=${TARGET_TAG} docker compose --env-file ${REMOTE_STAGING_DIR}/.env.staging \
+                                -f ${REMOTE_STAGING_DIR}/docker-compose.staging.yml pull && \
+                            APP_VERSION=${TARGET_TAG} docker compose --env-file ${REMOTE_STAGING_DIR}/.env.staging \
+                                -f ${REMOTE_STAGING_DIR}/docker-compose.staging.yml up -d
+                        "
+                    '''
                 }
             }
         }
 
         stage('Verify Release') {
-            when {
-                expression { env.TARGET_TAG?.trim() != '' }
-            }
+            when { expression { env.TARGET_TAG?.trim() != '' } }
             steps {
                 sshagent(['deploy-credentials']) {
-                    sh """
-                        ssh deploy@hiplet-136600 "set -euo pipefail && cd /opt/staging && docker compose --env-file /opt/staging/.env.staging -f /opt/staging/docker-compose.staging.yml ps && VER_RESP=\\\$(curl -fsS http://127.0.0.1/version) && echo \\\"\\\$VER_RESP\\\" && echo \\\"\\\$VER_RESP\\\" | grep -q '${TARGET_TAG}' && PAGE_CODE=\\\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/login/) && test \\\"\\\$PAGE_CODE\\\" -eq 200 -o \\\"\\\$PAGE_CODE\\\" -eq 302"
-                    """
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                            set -euo pipefail && \
+                            cd ${REMOTE_STAGING_DIR} && \
+                            docker compose --env-file ${REMOTE_STAGING_DIR}/.env.staging \
+                                -f ${REMOTE_STAGING_DIR}/docker-compose.staging.yml ps && \
+                            VER_RESP=\$(curl -fsS http://127.0.0.1/version) && \
+                            echo \$VER_RESP && \
+                            echo \$VER_RESP | grep -q '${TARGET_TAG}' && \
+                            PAGE_CODE=\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/login/) && \
+                            test \$PAGE_CODE -eq 200 -o \$PAGE_CODE -eq 302
+                        "
+                    '''
                 }
             }
         }
@@ -231,7 +274,11 @@ pipeline {
     post {
         always {
             archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/**'
-            sh 'docker rm -f alpine-test-db || true'
+            sshagent(['deploy-credentials']) {
+                sh '''
+                    ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "docker rm -f alpine-test-db || true"
+                '''
+            }
         }
         failure {
             echo 'Пайплайн упал! Публикация образа НЕ выполнена.'
