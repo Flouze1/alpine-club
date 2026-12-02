@@ -54,7 +54,7 @@ pipeline {
                         ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
                             cd ${REMOTE_PROJECT_DIR} && \
                             mkdir -p reports && \
-                            docker run --rm -v \$(pwd):/repo zricethezav/gitleaks:latest detect \
+                            docker run --rm -v ${REMOTE_PROJECT_DIR}:/repo zricethezav/gitleaks:latest detect \
                                 --source=/repo --report-format=json --report-path=/repo/reports/gitleaks.json || true
                         "
                     '''
@@ -112,7 +112,7 @@ pipeline {
                                 -e MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD} \
                                 -p 3306:3306 mysql:8.0 --default-authentication-plugin=mysql_native_password && \
                             echo 'Waiting for MySQL to start...' && \
-                            for i in \$(seq 1 30); do \
+                            for i in \\$(seq 1 30); do \
                                 if docker exec alpine-test-db mysqladmin ping -h127.0.0.1 -uroot -p${MYSQL_ROOT_PASSWORD} --silent; then \
                                     echo 'MySQL is ready!'; break; \
                                 fi; \
