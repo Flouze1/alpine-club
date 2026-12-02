@@ -21,7 +21,7 @@ pipeline {
         DB_HOST             = '127.0.0.1'
         DB_PORT             = '3306'
 
-        IMAGE_NAME          = '192.145.28.41:5000/alpine-club'
+        IMAGE_NAME          = 'localhost:5000/alpine-club'
         IMAGE_TAG           = "${env.GIT_COMMIT?.take(7) ?: 'latest'}"
         PIP_CACHE_DIR       = "/opt/alpine-club/.cache/pip"
         REMOTE_HOST         = '31.169.127.222'
