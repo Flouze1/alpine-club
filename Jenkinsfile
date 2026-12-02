@@ -186,12 +186,16 @@ pipeline {
                     sh '''
                         ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
                             cd ${REMOTE_PROJECT_DIR} && \
+                            mkdir -p reports && \
                             docker build -t ${IMAGE_NAME}:${IMAGE_TAG} . && \
+                            set +e && \
                             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+                                -v \$(pwd)/reports:/reports \
                                 aquasec/trivy image --exit-code 1 --severity HIGH,CRITICAL \
-                                --format json --output reports/trivy.json ${IMAGE_NAME}:${IMAGE_TAG} || true && \
+                                --format json --output /reports/trivy.json ${IMAGE_NAME}:${IMAGE_TAG} ; \
                             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-                                aquasec/trivy image --exit-code 1 --severity HIGH,CRITICAL ${IMAGE_NAME}:${IMAGE_TAG} || true
+                                aquasec/trivy image --exit-code 1 --severity HIGH,CRITICAL ${IMAGE_NAME}:${IMAGE_TAG} ; \
+                            set -e
                         "
                     '''
                 }
