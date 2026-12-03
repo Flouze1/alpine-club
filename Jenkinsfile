@@ -259,28 +259,27 @@ pipeline {
             }
         }
 
-        stage('Verify Release') {
-            when { expression { env.TARGET_TAG?.trim() != '' } }
-            steps {
-                sshagent(['deploy-credentials']) {
-                    sh '''
-                        ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
-                            set -euo pipefail && \
-                            cd ${REMOTE_STAGING_DIR} && \
-                            for i in \\$(seq 1 30); do \
-                                if docker inspect --format='{{.State.Health.Status}}' staging-nginx | grep -q healthy; then break; fi; \
-                                sleep 2; \
-                            done && \
-                            docker compose --env-file ${REMOTE_STAGING_DIR}/.env.staging \
-                                -f ${REMOTE_STAGING_DIR}/docker-compose.staging.yml ps && \
-                            VER_RESP=\$(curl -fsS http://127.0.0.1:8081/version) && \
-                            echo \$VER_RESP && \
-                            echo \$VER_RESP | grep -q '${TARGET_TAG}' && \
-                            PAGE_CODE=\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/login/) && \
-                            test \$PAGE_CODE -eq 200 -o \$PAGE_CODE -eq 302
-                        "
-                    '''
-                }
+    stage('Verify Release') {
+        when { expression { env.TARGET_TAG?.trim() != '' } }
+        steps {
+            sshagent(['deploy-credentials']) {
+                sh '''
+                    ssh -o StrictHostKeyChecking=no ${REMOTE_USER}@${REMOTE_HOST} "
+                        set -euo pipefail && \
+                        cd ${REMOTE_STAGING_DIR} && \
+                        for i in \\$(seq 1 30); do \
+                            if docker inspect --format='{{.State.Health.Status}}' staging-nginx | grep -q healthy; then break; fi; \
+                            sleep 2; \
+                        done && \
+                        docker compose --env-file ${REMOTE_STAGING_DIR}/.env.staging \
+                            -f ${REMOTE_STAGING_DIR}/docker-compose.staging.yml ps && \
+                        VER_RESP=\\$(curl -fsS http://127.0.0.1:8081/version) && \
+                        echo \\$VER_RESP && \
+                        echo \\$VER_RESP | grep -q '${TARGET_TAG}' && \
+                        PAGE_CODE=\\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/login/) && \
+                        test \\$PAGE_CODE -eq 200 -o \\$PAGE_CODE -eq 302
+                    "
+                '''
             }
         }
     }
