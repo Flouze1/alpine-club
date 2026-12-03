@@ -273,7 +273,7 @@ pipeline {
                         done && \
                         docker compose --env-file ${REMOTE_STAGING_DIR}/.env.staging \
                             -f ${REMOTE_STAGING_DIR}/docker-compose.staging.yml ps && \
-                        VER_RESP=\\$(curl -fsS http://127.0.0.1:8081/version) && \
+                        VER_RESP=\\$(curl -fsS http://127.0.0.1:8081/version/) && \
                         echo \\$VER_RESP && \
                         echo \\$VER_RESP | grep -q '${TARGET_TAG}' && \
                         PAGE_CODE=\\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/login/) && \
