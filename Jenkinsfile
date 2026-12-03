@@ -119,7 +119,7 @@ pipeline {
                                 mysql:8.0 --default-authentication-plugin=mysql_native_password && \
                             echo 'Waiting for MySQL to start...' && \
                             for i in \\$(seq 1 30); do \
-                                if docker exec alpine-test-db mysqladmin ping -h127.0.0.1 -uroot -p${MYSQL_ROOT_PASSWORD} --silent; then \
+                                if docker exec alpine-test-db mysqladmin ping -uroot -p${MYSQL_ROOT_PASSWORD} --silent; then \
                                     echo 'MySQL is ready!'; break; \
                                 fi; \
                                 sleep 2; \
