@@ -283,6 +283,7 @@ pipeline {
             }
         }
     }
+    }
 
     post {
         always {
