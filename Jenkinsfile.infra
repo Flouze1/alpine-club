@@ -1,0 +1,45 @@
+pipeline {
+    agent { label 'alpine-staging' }
+
+    parameters {
+        choice(name: 'ENVIRONMENT', choices: ['staging', 'prod'], description: 'Целевое окружение')
+        booleanParam(name: 'DRY_RUN', defaultValue: false, description: 'Запуск в режиме проверки (--check --diff)')
+    }
+
+    environment {
+        ANSIBLE_CONFIG = "${env.WORKSPACE}/infra/ansible/ansible.cfg"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps { checkout scm }
+        }
+
+        stage('Lint Ansible Code') {
+            steps {
+                sh 'ansible-lint infra/ansible/playbooks/site.yml'
+            }
+        }
+
+        stage('Approve Prod') {
+            when { expression { params.ENVIRONMENT == 'prod' } }
+            steps {
+                input message: 'Подтвердить применение конфигурации на окружение PROD?'
+            }
+        }
+
+        stage('Apply Configuration') {
+            steps {
+                withCredentials([file(credentialsId: 'ansible-vault-pass', variable: 'VAULT_PASS_FILE')]) {
+                    sh """
+                        cd infra/ansible && \
+                        ansible-playbook -i inventories/${params.ENVIRONMENT}/hosts.ini \
+                            playbooks/site.yml \
+                            --vault-password-file \${VAULT_PASS_FILE} \
+                            ${params.DRY_RUN ? '--check --diff' : ''}
+                    """
+                }
+            }
+        }
+    }
+}
