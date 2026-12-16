@@ -1,0 +1,18 @@
+- name: Установить пакеты Docker и плагин Docker Compose
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+
+- name: Добавить пользователя deploy в группу docker
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    groups: docker
+    append: true
+
+- name: Включить и запустить службу Docker
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started

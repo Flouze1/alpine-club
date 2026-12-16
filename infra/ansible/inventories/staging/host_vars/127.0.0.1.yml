@@ -1,0 +1,3 @@
+# Узловые параметры конкретного хоста staging
+node_role: staging-app-host
+max_worker_processes: 2

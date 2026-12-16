@@ -1,0 +1,15 @@
+- name: Установить базовые системные пакеты
+  ansible.builtin.apt:
+    name:
+      - curl
+      - git
+      - ca-certificates
+      - gnupg
+      - python3-pip
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Настроить часовой пояс сервера
+  community.general.timezone:
+    name: "{{ timezone | default('Europe/Moscow') }}"
