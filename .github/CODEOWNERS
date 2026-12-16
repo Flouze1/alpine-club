@@ -1,5 +1,11 @@
+/Jenkinsfile                    @Flouze1 @ShaurMenz @DOESNT-GAME
+/Makefile                       @Flouze1 @ShaurMenz @DOESNT-GAME
+/ruff.toml                      @Flouze1 @ShaurMenz @DOESNT-GAME
+/apps/**/test*.py               @Flouze1 @ShaurMenz @DOESNT-GAME
+/docker-compose.yml             @Flouze1 @ShaurMenz @DOESNT-GAME
+
 # Обязательное согласование критических ролей, шаблонов и секретов
-/infra/ansible/roles/           @Flouze1
-/infra/ansible/**/templates/    @Flouze1
-/infra/ansible/**/vault.yml     @Flouze1
-/Jenkinsfile.infra              @Flouze1
+/infra/ansible/roles/           @Flouze1 @ShaurMenz @DOESNT-GAME
+/infra/ansible/**/templates/    @Flouze1 @ShaurMenz @DOESNT-GAME
+/infra/ansible/**/vault.yml     @Flouze1 @ShaurMenz @DOESNT-GAME
+/Jenkinsfile.infra              @Flouze1 @ShaurMenz @DOESNT-GAME
