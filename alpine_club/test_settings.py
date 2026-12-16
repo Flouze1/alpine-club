@@ -12,3 +12,6 @@ DATABASES = {
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
 ]
+
+if not globals().get("SECRET_KEY"):
+    SECRET_KEY = "test-secret-key-for-ci"
