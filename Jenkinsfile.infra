@@ -1,5 +1,5 @@
 pipeline {
-    agent { label 'alpine-staging' }
+    agent { label 'built-in' }
 
     parameters {
         choice(name: 'ENVIRONMENT', choices: ['staging', 'prod'], description: 'Целевое окружение')
@@ -33,7 +33,7 @@ pipeline {
                 withCredentials([file(credentialsId: 'ansible-vault-pass', variable: 'VAULT_PASS_FILE')]) {
                     sh """
                         cd infra/ansible && \
-                        ansible-playbook -i inventories/${params.ENVIRONMENT}/hosts.ini \
+                        sudo ansible-playbook -i inventories/${params.ENVIRONMENT}/hosts.ini \
                             playbooks/site.yml \
                             --vault-password-file \${VAULT_PASS_FILE} \
                             ${params.DRY_RUN ? '--check --diff' : ''}
