@@ -1,0 +1,5 @@
+- name: Развертывание и настройка инфраструктуры Alpine Club
+  hosts: all
+  become: true
+  roles:
+    - alpine_app

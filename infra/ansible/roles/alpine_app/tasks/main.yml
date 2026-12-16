@@ -1,0 +1,55 @@
+- name: Создать рабочий каталог окружения
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0750"
+
+- name: Создать каталог резервных копий
+  ansible.builtin.file:
+    path: "{{ app_dir }}/backups"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0750"
+
+- name: Сгенерировать конфигурационный файл окружения из шаблона
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env.ansible"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0600"
+
+- name: Сгенерировать дополнительный конфиг Nginx из шаблона
+  ansible.builtin.template:
+    src: nginx_env.conf.j2
+    dest: "{{ app_dir }}/nginx_security.conf"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0644"
+
+- name: Убедиться, что служба Docker активна
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+
+- name: Запустить контейнеры приложения через Docker Compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    files:
+      - docker-compose.staging.yml
+    env_files:
+      - .env.staging
+    state: present
+
+- name: Автоматическая проверка доступности приложения после настройки
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/health/"
+    status_code: 200
+    return_content: true
+  register: health_check_result
+  retries: 15
+  delay: 2
+  until: health_check_result.status == 200
