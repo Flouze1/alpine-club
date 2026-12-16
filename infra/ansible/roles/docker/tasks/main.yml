@@ -2,7 +2,6 @@
   ansible.builtin.apt:
     name:
       - docker.io
-      - docker-compose-v2
     state: present
 
 - name: Добавить пользователя deploy в группу docker
