@@ -1,7 +1,11 @@
-- name: Установить пакеты Docker и плагин Docker Compose
+- name: Установить пакеты Docker CE и плагин Docker Compose
   ansible.builtin.apt:
     name:
-      - docker.io
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
     state: present
 
 - name: Добавить пользователя deploy в группу docker
