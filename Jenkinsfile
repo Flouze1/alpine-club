@@ -192,7 +192,7 @@ pipeline {
         }
 
         stage('Verify Release') {
-            when { expression { env.TARGET_TAG?.trim() != '' } }
+            when { expression { (env.TARGET_TAG ?: '').trim() != '' } }
             steps {
                 sh '''
                     set -u
