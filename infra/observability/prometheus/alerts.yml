@@ -1,0 +1,20 @@
+groups:
+  - name: alpine_club_alerts
+    rules:
+      - alert: AlpineClubAppDown
+        expr: up{job="alpine-club-staging"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Приложение Alpine Club (staging) недоступно"
+          description: "Prometheus не получает метрики с {{ $labels.instance }} более 30 секунд."
+
+      - alert: HighHttpErrorRate
+        expr: rate(http_errors_total[2m]) > 0.1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Повышенный уровень HTTP-ошибок (4xx/5xx)"
+          description: "Интенсивность ошибок на {{ $labels.path }} превышает 0.1 req/s."

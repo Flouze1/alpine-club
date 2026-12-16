@@ -1,3 +1,4 @@
+from alpine_club.observability import metrics_view
 from django.contrib import admin
 from django.db import connection
 from django.http import JsonResponse
@@ -55,6 +56,7 @@ urlpatterns = [
     # API
     path("api/", include(router.urls)),
     path("health/", health_check, name="health_check"),
+    path("metrics", metrics_view, name="metrics"),
     path("version/", version_view, name="version"),
     # Веб-страницы (аутентификация)
     path("home/", home, name="home"),
