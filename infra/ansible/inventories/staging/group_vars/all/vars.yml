@@ -1,0 +1,5 @@
+app_env: staging
+app_dir: /opt/staging
+app_port: 8081
+deploy_user: deploy
+deploy_group: deploy
