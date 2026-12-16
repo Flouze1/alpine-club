@@ -7,7 +7,7 @@ def version_view(request):
     return JsonResponse(
         {
             "service": "alpine-club",
-            "status": "active",
+            "status": "broken",
             "version": os.getenv("APP_VERSION", "1.1.0"),
             "instance": socket.gethostname(),
         }
