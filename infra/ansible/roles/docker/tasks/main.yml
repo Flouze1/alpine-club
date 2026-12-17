@@ -1,3 +1,15 @@
+- name: Удалить конфликтующие неофициальные пакеты Docker
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose
+      - docker-doc
+      - docker-buildx
+      - podman-docker
+      - containerd
+      - runc
+    state: absent
+
 - name: Установить пакеты Docker CE и плагин Docker Compose
   ansible.builtin.apt:
     name:
@@ -7,6 +19,7 @@
       - docker-buildx-plugin
       - docker-compose-plugin
     state: present
+    update_cache: true
 
 - name: Добавить пользователя deploy в группу docker
   ansible.builtin.user:
