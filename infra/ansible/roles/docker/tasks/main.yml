@@ -1,3 +1,48 @@
+- name: Удалить конфликтующие неофициальные пакеты Docker
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose
+      - docker-compose-v2
+      - docker-doc
+      - docker-buildx
+      - podman-docker
+      - containerd
+      - runc
+    state: absent
+
+- name: Установить зависимости для работы с репозиторием Docker
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+
+- name: Создать директорию для GPG-ключей apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Скачать официальный GPG-ключ Docker
+  ansible.builtin.get_url:
+    url: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}/gpg"
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Добавить официальный репозиторий Docker (docker.sources)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}
+      Suites: {{ ansible_facts['distribution_release'] }}
+      Components: stable
+      Architectures: {{ {'x86_64': 'amd64', 'amd64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64', 'armv7l': 'armhf', 'armhf': 'armhf', 'ppc64le': 'ppc64el'}.get(ansible_facts['architecture'], ansible_facts['architecture']) }}
+      Signed-By: /etc/apt/keyrings/docker.asc
+
 - name: Установить пакеты Docker CE и плагин Docker Compose
   ansible.builtin.apt:
     name:
@@ -7,6 +52,7 @@
       - docker-buildx-plugin
       - docker-compose-plugin
     state: present
+    update_cache: true
 
 - name: Добавить пользователя deploy в группу docker
   ansible.builtin.user:
